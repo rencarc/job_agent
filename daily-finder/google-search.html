@@ -26,12 +26,18 @@
     <section>
       <h2>Google 搜索</h2>
       <form id="search">
-        <label for="roles">职位别名，每行一个</label>
+        <label for="roles">职位或技能关键词，每行一个</label>
         <textarea id="roles" rows="5" required>AI Automation Engineer
+AI Automation Specialist
+AI Engineer
+AI-ingenjör
 Power Platform Developer
+Power Platform-utvecklare
 Copilot Studio
+Automation Specialist
 Automationsspecialist
 AI-utvecklare</textarea>
+        <p class="note">可混填英文和瑞典语。每行是一个搜索短语，各行之间是「或」。</p>
         <label for="region">地区</label>
         <select id="region">
           <option value="stockholm">Stockholm</option>
@@ -57,6 +63,8 @@ arbetsformedlingen.se/platsbanken</textarea>
         </select>
         <p class="note">按招聘网页里的短语筛选。实际语言要求请核对岗位描述。</p>
         <label><input id="remote" type="checkbox">搜索远程关键词</label>
+        <details>
+        <summary>资历关键词（可选）</summary>
         <label for="junior">Junior 资历</label>
         <select id="junior">
           <option value="">不限</option>
@@ -69,7 +77,8 @@ arbetsformedlingen.se/platsbanken</textarea>
           <option value="include">包含 senior</option>
           <option value="exclude">排除 senior</option>
         </select>
-        <p class="note">资历条件按网页关键词匹配，正文中的字样也会影响结果。</p>
+        <p class="note">默认不限。许多岗位没有写明资历，建议先按岗位职责搜索。开启后会匹配网页中的英文或瑞典语资历词，包括正文。</p>
+        </details>
         <a class="action" id="google" target="_blank" rel="noopener noreferrer">打开 Google</a>
         <pre id="query" aria-live="polite"></pre>
         <p class="note">Google 的时间筛选用于找线索。请到招聘页面核对实际发布日期和开放状态。清空站点可搜索公司官网。</p>
@@ -83,13 +92,19 @@ arbetsformedlingen.se/platsbanken</textarea>
   const any = terms => terms.length > 1 ? '(' + terms.join(' OR ') + ')' : (terms[0] || '');
 
   const languageQueries = {
-    english: '("working language is English" OR "English-speaking environment" OR "English is our working language" OR "engelska som arbetsspråk")',
-    'avoid-swedish': '-"fluent Swedish" -"fluency in Swedish" -"flytande svenska" -"obehindrad svenska" -"obehindrat på svenska"',
+    english: '("working language is English" OR "English-speaking environment" OR "English is our working language" OR "engelska som arbetsspråk" OR "arbetsspråket är engelska" OR "engelska är vårt arbetsspråk")',
+    'avoid-swedish': '-"fluent Swedish" -"fluent in Swedish" -"fluency in Swedish" -"Swedish is required" -"flytande svenska" -"obehindrad svenska" -"obehindrat på svenska" -"svenska är ett krav" -"svenska krävs"',
+  };
+
+  const seniorityKeywords = {
+    junior: ['junior', 'juniora', 'juniort'],
+    senior: ['senior', 'seniora', 'seniort'],
   };
 
   function seniorityTerm(keyword, mode) {
-    if (mode === 'include') return quote(keyword);
-    if (mode === 'exclude') return '-' + quote(keyword);
+    const terms = seniorityKeywords[keyword].map(quote);
+    if (mode === 'include') return any(terms);
+    if (mode === 'exclude') return terms.map(term => '-' + term).join(' ');
     return '';
   }
 
@@ -106,7 +121,7 @@ arbetsformedlingen.se/platsbanken</textarea>
       : presets[region];
     if (!location) throw Error('请填写至少一个地点关键词。');
     const query = [any(titles), location, any(domains.map(site => 'site:' + site)),
-      languageQueries[language], remote ? '(remote OR distans)' : '',
+      languageQueries[language], remote ? '(remote OR distans OR distansarbete OR distansjobb)' : '',
       seniorityTerm('junior', junior), seniorityTerm('senior', senior)].filter(Boolean).join(' ');
     const url = new URL('https://www.google.com/search');
     url.searchParams.set('q', query);
