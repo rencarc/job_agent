@@ -43,7 +43,12 @@ Copilot Studio
 Automation Specialist
 Automationsspecialist
 AI-utvecklare</textarea>
-        <p class="note">可混填英文和瑞典语。每行是一个搜索短语，各行之间是「或」。</p>
+        <label for="keyword-mode">关键词匹配方式</label>
+        <select id="keyword-mode" aria-describedby="keyword-mode-help">
+          <option value="phrase">精确短语</option>
+          <option value="words">同一行的词都出现，顺序不限</option>
+        </select>
+        <p class="note" id="keyword-mode-help">可混填英文和瑞典语。各行之间是「或」。精确模式按整行搜索；宽松模式可填 Copilot automation 或 Copilot + automation。</p>
         <label for="excluded-terms">自定义排除词，每行一个</label>
         <textarea id="excluded-terms" rows="2" placeholder="选填，匹配网页中的短语"></textarea>
         <label for="region">地区</label>
@@ -142,8 +147,17 @@ AI-utvecklare</textarea>
 
   const internshipTitleTerms = ['internship', 'internships', 'intern', 'praktik', 'praktikant', 'praktikplats', 'LIA'];
 
-  function buildSearch({ roles, region, locations, sites, window, language, remote, junior, senior, excludeInternships, terms }) {
-    const titles = lines(roles).map(quote).filter(term => term !== '""');
+  function roleQueries(roles, mode) {
+    const groups = phrases(roles);
+    if (mode !== 'words') return groups;
+    return [...new Set(lines(roles.replaceAll('"', '')).map(group => {
+      const words = group.split(/\s+/).filter(word => word !== '+').map(quote);
+      return words.length > 1 ? '(' + words.join(' ') + ')' : (words[0] || '');
+    }).filter(Boolean))];
+  }
+
+  function buildSearch({ roles, keywordMode, region, locations, sites, window, language, remote, junior, senior, excludeInternships, terms }) {
+    const titles = roleQueries(roles, keywordMode);
     const domains = lines(sites).map(site => site.replace(/^https?:\/\//i, '').replace(/\/$/, ''));
     if (!titles.length) throw Error('请填写至少一个职位别名。');
     if (domains.some(site => !/^(?:[a-z0-9-]+\.)+[a-z0-9-]+(?:\/[a-z0-9_./-]*)?$/i.test(site))) {
@@ -192,6 +206,7 @@ AI-utvecklare</textarea>
     const options = Object.fromEntries(fields.map(id => [id, byId(id).value]));
     byId('custom-location-fields').hidden = options.region !== 'custom';
     options.remote = byId('remote').checked;
+    options.keywordMode = byId('keyword-mode').value;
     options.terms = Object.fromEntries([...Object.keys(defaultTerms), 'excluded-terms'].map(id => [id, byId(id).value]));
     options.excludeInternships = byId('exclude-internships').checked
       ? [...new Set([...internshipChoices.filter(input => input.checked).map(input => input.value),
