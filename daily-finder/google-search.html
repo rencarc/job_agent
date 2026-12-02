@@ -64,7 +64,11 @@ arbetsformedlingen.se/platsbanken</textarea>
         <p class="note">按招聘网页里的短语筛选。实际语言要求请核对岗位描述。</p>
         <label><input id="remote" type="checkbox">搜索远程关键词</label>
         <label><input id="exclude-internships" type="checkbox">排除标题里的实习关键词</label>
-        <p class="note">涵盖 internship、intern、praktik、praktikant 和 LIA。</p>
+        <details>
+          <summary>选择要排除的实习关键词</summary>
+          <div id="internship-terms"></div>
+          <p class="note">勾选上方的总开关后生效。取消单个词即可保留含该词的标题。</p>
+        </details>
         <details>
         <summary>资历关键词（可选）</summary>
         <label for="junior">Junior 资历</label>
@@ -127,7 +131,7 @@ arbetsformedlingen.se/platsbanken</textarea>
     const query = [any(titles), location, any(domains.map(site => 'site:' + site)),
       languageQueries[language], remote ? '(remote OR distans OR distansarbete OR distansjobb)' : '',
       seniorityTerm('junior', junior), seniorityTerm('senior', senior),
-      ...(excludeInternships ? internshipTitleTerms.map(term => '-intitle:' + quote(term)) : []),
+      ...excludeInternships.map(term => '-intitle:' + quote(term)),
     ].filter(Boolean).join(' ');
     const url = new URL('https://www.google.com/search');
     url.searchParams.set('q', query);
@@ -136,12 +140,25 @@ arbetsformedlingen.se/platsbanken</textarea>
   }
 
   const byId = id => document.getElementById(id);
+  const internshipChoices = internshipTitleTerms.map(term => {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = term;
+    input.checked = true;
+    label.append(input, term);
+    byId('internship-terms').append(label);
+    return input;
+  });
+
   function updateSearch() {
     const fields = ['roles', 'region', 'locations', 'sites', 'window', 'language', 'junior', 'senior'];
     const options = Object.fromEntries(fields.map(id => [id, byId(id).value]));
     byId('custom-location-fields').hidden = options.region !== 'custom';
     options.remote = byId('remote').checked;
-    options.excludeInternships = byId('exclude-internships').checked;
+    options.excludeInternships = byId('exclude-internships').checked
+      ? internshipChoices.filter(input => input.checked).map(input => input.value)
+      : [];
     try {
       const result = buildSearch(options);
       byId('google').href = result.url;
