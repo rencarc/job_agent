@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>找岗位 · Job Agent</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #f3f5f2; color: #172f29; font: 16px/1.6 system-ui, sans-serif }
+  main { max-width: 1030px; margin: auto; padding: 2rem 1rem }
+  h1, h2 { margin: 0 0 .7rem; line-height: 1.25 }
+  h1 { margin-bottom: 1.5rem }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 680px)); gap: 1rem; align-items: start }
+  section { background: white; padding: 1.4rem; border: 1px solid #d6dfd8; border-radius: 14px }
+  label { display: block; margin-top: .8rem; font-weight: 600 }
+  input, select, textarea { width: 100%; padding: .6rem; border: 1px solid #788c82; border-radius: 6px; font: inherit; color: inherit; background: white }
+  input[type=checkbox] { width: auto; margin-right: .4rem }
+  textarea { resize: vertical }
+  button, .action { display: inline-block; margin-top: 1rem; padding: .55rem .85rem; border: 0; border-radius: 6px; background: #145844; color: white; font: inherit; text-decoration: none; cursor: pointer }
+  .note { color: #455951; font-size: .88rem }
+  output { display: block; overflow-wrap: anywhere; white-space: pre-wrap; margin-top: .8rem }
+  pre { background: #eef4ef; border-radius: 6px; padding: .7rem; white-space: pre-wrap; overflow-wrap: anywhere }
+</style>
+<main>
+  <h1>找岗位</h1>
+  <div class="grid">
+    <section>
+      <h2>Google 搜索</h2>
+      <form id="search">
+        <label for="roles">职位别名，每行一个</label>
+        <textarea id="roles" rows="5" required>AI Automation Engineer
+Power Platform Developer
+Copilot Studio
+Automationsspecialist
+AI-utvecklare</textarea>
+        <label for="region">地区</label>
+        <select id="region"><option value="stockholm">Stockholm</option><option value="sweden">全瑞典</option></select>
+        <label for="sites">站点，每行一个域名或路径</label>
+        <textarea id="sites" rows="3" placeholder="留空搜索全网">linkedin.com/jobs
+teamtailor.com
+arbetsformedlingen.se/platsbanken</textarea>
+        <label for="window">Google 近期筛选</label>
+        <select id="window"><option value="d">过去 24 小时</option><option value="w">过去 7 天</option><option value="">不限</option></select>
+        <label><input id="remote" type="checkbox">搜索远程关键词</label>
+        <label><input id="junior" type="checkbox">排除 senior 字样</label>
+        <a class="action" id="google" target="_blank" rel="noopener noreferrer">打开 Google</a>
+        <pre id="query" aria-live="polite"></pre>
+        <p class="note">Google 的时间筛选用于找线索。请到招聘页面核对实际发布日期和开放状态。清空站点可搜索公司官网。</p>
+      </form>
+    </section>
+  </div>
+</main>
+<script>
+  const lines = value => [...new Set(value.split(/\r?\n/).map(line => line.trim()).filter(Boolean))];
+  const quote = value => '"' + value.replaceAll('"', '').trim() + '"';
+  const any = terms => terms.length > 1 ? '(' + terms.join(' OR ') + ')' : (terms[0] || '');
+
+  function buildSearch({ roles, region, sites, window, remote, junior }) {
+    const titles = lines(roles).map(quote).filter(term => term !== '""');
+    const domains = lines(sites).map(site => site.replace(/^https?:\/\//i, '').replace(/\/$/, ''));
+    if (!titles.length) throw Error('请填写至少一个职位别名。');
+    if (domains.some(site => !/^(?:[a-z0-9-]+\.)+[a-z0-9-]+(?:\/[a-z0-9_./-]*)?$/i.test(site))) {
+      throw Error('站点请输入域名或路径，例如 linkedin.com/jobs。');
+    }
+    const location = region === 'stockholm' ? '"Stockholm"' : '(Sweden OR Sverige OR site:.se)';
+    const query = [any(titles), location, any(domains.map(site => 'site:' + site)),
+      remote ? '(remote OR distans)' : '', junior ? '-senior' : ''].filter(Boolean).join(' ');
+    const url = new URL('https://www.google.com/search');
+    url.searchParams.set('q', query);
+    if (window) url.searchParams.set('tbs', 'qdr:' + window);
+    return { query, url: url.href };
+  }
+
+  const byId = id => document.getElementById(id);
+  function updateSearch() {
+    const options = Object.fromEntries(['roles', 'region', 'sites', 'window'].map(id => [id, byId(id).value]));
+    options.remote = byId('remote').checked;
+    options.junior = byId('junior').checked;
+    try {
+      const result = buildSearch(options);
+      byId('google').href = result.url;
+      byId('query').textContent = result.query;
+    } catch (error) {
+      byId('google').removeAttribute('href');
+      byId('query').textContent = error.message;
+    }
+  }
+  byId('search').addEventListener('input', updateSearch);
+  byId('search').addEventListener('submit', event => event.preventDefault());
+  updateSearch();
+</script>
+</html>
