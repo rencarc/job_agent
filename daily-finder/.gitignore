@@ -1,0 +1,4 @@
+latest.md
+*.tmp
+applied.txt
+__pycache__/
