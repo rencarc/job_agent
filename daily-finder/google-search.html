@@ -27,6 +27,12 @@
       <h2>Google 搜索</h2>
       <form id="search">
         <label for="roles">职位或技能关键词，每行一个</label>
+        <select id="role-preset" aria-label="添加职位关键词预设">
+          <option value="">添加关键词预设</option>
+          <option value="ai">AI Automation</option>
+          <option value="power">Power Platform</option>
+          <option value="rpa">RPA</option>
+        </select>
         <textarea id="roles" rows="5" required>AI Automation Engineer
 AI Automation Specialist
 AI Engineer
@@ -38,6 +44,8 @@ Automation Specialist
 Automationsspecialist
 AI-utvecklare</textarea>
         <p class="note">可混填英文和瑞典语。每行是一个搜索短语，各行之间是「或」。</p>
+        <label for="excluded-terms">自定义排除词，每行一个</label>
+        <textarea id="excluded-terms" rows="2" placeholder="选填，匹配网页中的短语"></textarea>
         <label for="region">地区</label>
         <select id="region">
           <option value="stockholm">Stockholm</option>
@@ -61,12 +69,23 @@ arbetsformedlingen.se/platsbanken</textarea>
           <option value="english">搜索明确提到英语工作环境的岗位</option>
           <option value="avoid-swedish">排除常见的流利瑞典语要求表述</option>
         </select>
+        <details>
+          <summary>查看和编辑语言、远程关键词</summary>
+          <label for="english-terms">英语工作环境短语</label>
+          <textarea id="english-terms" rows="3"></textarea>
+          <label for="swedish-terms">排除的瑞典语要求短语</label>
+          <textarea id="swedish-terms" rows="3"></textarea>
+          <label for="remote-terms">远程工作短语</label>
+          <textarea id="remote-terms" rows="3"></textarea>
+        </details>
         <p class="note">按招聘网页里的短语筛选。实际语言要求请核对岗位描述。</p>
         <label><input id="remote" type="checkbox">搜索远程关键词</label>
         <label><input id="exclude-internships" type="checkbox">排除标题里的实习关键词</label>
         <details>
           <summary>选择要排除的实习关键词</summary>
           <div id="internship-terms"></div>
+          <label for="extra-internship-terms">自定义实习标题排除词，每行一个</label>
+          <textarea id="extra-internship-terms" rows="2"></textarea>
           <p class="note">勾选上方的总开关后生效。取消单个词即可保留含该词的标题。</p>
         </details>
         <details>
@@ -77,12 +96,16 @@ arbetsformedlingen.se/platsbanken</textarea>
           <option value="include">包含 junior</option>
           <option value="exclude">排除 junior</option>
         </select>
+        <label for="junior-terms">Junior 关键词，每行一个</label>
+        <textarea id="junior-terms" rows="3"></textarea>
         <label for="senior">Senior 资历</label>
         <select id="senior">
           <option value="">不限</option>
           <option value="include">包含 senior</option>
           <option value="exclude">排除 senior</option>
         </select>
+        <label for="senior-terms">Senior 关键词，每行一个</label>
+        <textarea id="senior-terms" rows="3"></textarea>
         <p class="note">默认不限。许多岗位没有写明资历，建议先按岗位职责搜索。开启后会匹配网页中的英文或瑞典语资历词，包括正文。</p>
         </details>
         <a class="action" id="google" target="_blank" rel="noopener noreferrer">打开 Google</a>
@@ -97,26 +120,31 @@ arbetsformedlingen.se/platsbanken</textarea>
   const quote = value => '"' + value.replaceAll('"', '').trim() + '"';
   const any = terms => terms.length > 1 ? '(' + terms.join(' OR ') + ')' : (terms[0] || '');
 
-  const languageQueries = {
-    english: '("working language is English" OR "English-speaking environment" OR "English is our working language" OR "engelska som arbetsspråk" OR "arbetsspråket är engelska" OR "engelska är vårt arbetsspråk")',
-    'avoid-swedish': '-"fluent Swedish" -"fluent in Swedish" -"fluency in Swedish" -"Swedish is required" -"flytande svenska" -"obehindrad svenska" -"obehindrat på svenska" -"svenska är ett krav" -"svenska krävs"',
+  const defaultTerms = {
+    'english-terms': ['working language is English', 'English-speaking environment', 'English is our working language',
+      'engelska som arbetsspråk', 'arbetsspråket är engelska', 'engelska är vårt arbetsspråk'],
+    'swedish-terms': ['fluent Swedish', 'fluent in Swedish', 'fluency in Swedish', 'Swedish is required',
+      'flytande svenska', 'obehindrad svenska', 'obehindrat på svenska', 'svenska är ett krav', 'svenska krävs'],
+    'remote-terms': ['remote', 'distans', 'distansarbete', 'distansjobb'],
+    'junior-terms': ['junior', 'juniora', 'juniort'],
+    'senior-terms': ['senior', 'seniora', 'seniort'],
   };
-
-  const seniorityKeywords = {
-    junior: ['junior', 'juniora', 'juniort'],
-    senior: ['senior', 'seniora', 'seniort'],
+  const rolePresets = {
+    ai: ['AI Automation Engineer', 'AI Automation Specialist', 'AI Engineer', 'AI-ingenjör', 'AI-utvecklare'],
+    power: ['Power Platform Developer', 'Power Platform-utvecklare', 'Copilot Studio', 'Power Automate'],
+    rpa: ['RPA Developer', 'RPA-utvecklare', 'Automation Specialist', 'Automationsspecialist'],
   };
-
-  function seniorityTerm(keyword, mode) {
-    const terms = seniorityKeywords[keyword].map(quote);
-    if (mode === 'include') return any(terms);
-    if (mode === 'exclude') return terms.map(term => '-' + term).join(' ');
+  const phrases = value => lines(value.replaceAll('"', '')).map(quote);
+  const exclude = value => phrases(value).map(term => '-' + term).join(' ');
+  function seniorityTerm(value, mode) {
+    if (mode === 'include') return any(phrases(value));
+    if (mode === 'exclude') return exclude(value);
     return '';
   }
 
   const internshipTitleTerms = ['internship', 'internships', 'intern', 'praktik', 'praktikant', 'praktikplats', 'LIA'];
 
-  function buildSearch({ roles, region, locations, sites, window, language, remote, junior, senior, excludeInternships }) {
+  function buildSearch({ roles, region, locations, sites, window, language, remote, junior, senior, excludeInternships, terms }) {
     const titles = lines(roles).map(quote).filter(term => term !== '""');
     const domains = lines(sites).map(site => site.replace(/^https?:\/\//i, '').replace(/\/$/, ''));
     if (!titles.length) throw Error('请填写至少一个职位别名。');
@@ -128,9 +156,12 @@ arbetsformedlingen.se/platsbanken</textarea>
       ? any(lines(locations).map(quote).filter(term => term !== '""'))
       : presets[region];
     if (!location) throw Error('请填写至少一个地点关键词。');
+    const languageQuery = language === 'english' ? any(phrases(terms['english-terms']))
+      : language === 'avoid-swedish' ? exclude(terms['swedish-terms']) : '';
     const query = [any(titles), location, any(domains.map(site => 'site:' + site)),
-      languageQueries[language], remote ? '(remote OR distans OR distansarbete OR distansjobb)' : '',
-      seniorityTerm('junior', junior), seniorityTerm('senior', senior),
+      languageQuery, remote ? any(phrases(terms['remote-terms'])) : '',
+      seniorityTerm(terms['junior-terms'], junior), seniorityTerm(terms['senior-terms'], senior),
+      exclude(terms['excluded-terms']),
       ...excludeInternships.map(term => '-intitle:' + quote(term)),
     ].filter(Boolean).join(' ');
     const url = new URL('https://www.google.com/search');
@@ -140,6 +171,13 @@ arbetsformedlingen.se/platsbanken</textarea>
   }
 
   const byId = id => document.getElementById(id);
+  for (const [id, terms] of Object.entries(defaultTerms)) byId(id).value = terms.join('\n');
+  byId('role-preset').addEventListener('change', event => {
+    const preset = rolePresets[event.target.value];
+    if (preset) byId('roles').value = [...new Set([...lines(byId('roles').value), ...preset])].join('\n');
+    event.target.value = '';
+    updateSearch();
+  });
   const internshipChoices = internshipTitleTerms.map(term => {
     const label = document.createElement('label');
     const input = document.createElement('input');
@@ -156,8 +194,10 @@ arbetsformedlingen.se/platsbanken</textarea>
     const options = Object.fromEntries(fields.map(id => [id, byId(id).value]));
     byId('custom-location-fields').hidden = options.region !== 'custom';
     options.remote = byId('remote').checked;
+    options.terms = Object.fromEntries([...Object.keys(defaultTerms), 'excluded-terms'].map(id => [id, byId(id).value]));
     options.excludeInternships = byId('exclude-internships').checked
-      ? internshipChoices.filter(input => input.checked).map(input => input.value)
+      ? [...new Set([...internshipChoices.filter(input => input.checked).map(input => input.value),
+        ...lines(byId('extra-internship-terms').value.replaceAll('"', ''))])]
       : [];
     try {
       const result = buildSearch(options);
