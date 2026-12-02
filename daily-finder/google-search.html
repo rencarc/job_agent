@@ -33,7 +33,16 @@ Copilot Studio
 Automationsspecialist
 AI-utvecklare</textarea>
         <label for="region">地区</label>
-        <select id="region"><option value="stockholm">Stockholm</option><option value="sweden">全瑞典</option></select>
+        <select id="region">
+          <option value="stockholm">Stockholm</option>
+          <option value="sweden">全瑞典</option>
+          <option value="custom">自定义地点</option>
+        </select>
+        <div id="custom-location-fields" hidden>
+          <label for="locations">地点关键词，每行一个</label>
+          <textarea id="locations" rows="3" placeholder="例如 Solna、Uppsala、EMEA"></textarea>
+          <p class="note">填多个地点时，搜索匹配其中任意一个的网页。</p>
+        </div>
         <label for="sites">站点，每行一个域名或路径</label>
         <textarea id="sites" rows="3" placeholder="留空搜索全网">linkedin.com/jobs
 teamtailor.com
@@ -54,14 +63,18 @@ arbetsformedlingen.se/platsbanken</textarea>
   const quote = value => '"' + value.replaceAll('"', '').trim() + '"';
   const any = terms => terms.length > 1 ? '(' + terms.join(' OR ') + ')' : (terms[0] || '');
 
-  function buildSearch({ roles, region, sites, window, remote, junior }) {
+  function buildSearch({ roles, region, locations, sites, window, remote, junior }) {
     const titles = lines(roles).map(quote).filter(term => term !== '""');
     const domains = lines(sites).map(site => site.replace(/^https?:\/\//i, '').replace(/\/$/, ''));
     if (!titles.length) throw Error('请填写至少一个职位别名。');
     if (domains.some(site => !/^(?:[a-z0-9-]+\.)+[a-z0-9-]+(?:\/[a-z0-9_./-]*)?$/i.test(site))) {
       throw Error('站点请输入域名或路径，例如 linkedin.com/jobs。');
     }
-    const location = region === 'stockholm' ? '"Stockholm"' : '(Sweden OR Sverige OR site:.se)';
+    const presets = { stockholm: '"Stockholm"', sweden: '(Sweden OR Sverige OR site:.se)' };
+    const location = region === 'custom'
+      ? any(lines(locations).map(quote).filter(term => term !== '""'))
+      : presets[region];
+    if (!location) throw Error('请填写至少一个地点关键词。');
     const query = [any(titles), location, any(domains.map(site => 'site:' + site)),
       remote ? '(remote OR distans)' : '', junior ? '-senior' : ''].filter(Boolean).join(' ');
     const url = new URL('https://www.google.com/search');
@@ -72,7 +85,8 @@ arbetsformedlingen.se/platsbanken</textarea>
 
   const byId = id => document.getElementById(id);
   function updateSearch() {
-    const options = Object.fromEntries(['roles', 'region', 'sites', 'window'].map(id => [id, byId(id).value]));
+    const options = Object.fromEntries(['roles', 'region', 'locations', 'sites', 'window'].map(id => [id, byId(id).value]));
+    byId('custom-location-fields').hidden = options.region !== 'custom';
     options.remote = byId('remote').checked;
     options.junior = byId('junior').checked;
     try {
