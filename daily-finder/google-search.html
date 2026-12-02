@@ -63,6 +63,8 @@ arbetsformedlingen.se/platsbanken</textarea>
         </select>
         <p class="note">按招聘网页里的短语筛选。实际语言要求请核对岗位描述。</p>
         <label><input id="remote" type="checkbox">搜索远程关键词</label>
+        <label><input id="exclude-internships" type="checkbox">排除标题里的实习关键词</label>
+        <p class="note">涵盖 internship、intern、praktik、praktikant 和 LIA。</p>
         <details>
         <summary>资历关键词（可选）</summary>
         <label for="junior">Junior 资历</label>
@@ -108,7 +110,9 @@ arbetsformedlingen.se/platsbanken</textarea>
     return '';
   }
 
-  function buildSearch({ roles, region, locations, sites, window, language, remote, junior, senior }) {
+  const internshipTitleTerms = ['internship', 'internships', 'intern', 'praktik', 'praktikant', 'praktikplats', 'LIA'];
+
+  function buildSearch({ roles, region, locations, sites, window, language, remote, junior, senior, excludeInternships }) {
     const titles = lines(roles).map(quote).filter(term => term !== '""');
     const domains = lines(sites).map(site => site.replace(/^https?:\/\//i, '').replace(/\/$/, ''));
     if (!titles.length) throw Error('请填写至少一个职位别名。');
@@ -122,7 +126,9 @@ arbetsformedlingen.se/platsbanken</textarea>
     if (!location) throw Error('请填写至少一个地点关键词。');
     const query = [any(titles), location, any(domains.map(site => 'site:' + site)),
       languageQueries[language], remote ? '(remote OR distans OR distansarbete OR distansjobb)' : '',
-      seniorityTerm('junior', junior), seniorityTerm('senior', senior)].filter(Boolean).join(' ');
+      seniorityTerm('junior', junior), seniorityTerm('senior', senior),
+      ...(excludeInternships ? internshipTitleTerms.map(term => '-intitle:' + quote(term)) : []),
+    ].filter(Boolean).join(' ');
     const url = new URL('https://www.google.com/search');
     url.searchParams.set('q', query);
     if (window) url.searchParams.set('tbs', 'qdr:' + window);
@@ -135,6 +141,7 @@ arbetsformedlingen.se/platsbanken</textarea>
     const options = Object.fromEntries(fields.map(id => [id, byId(id).value]));
     byId('custom-location-fields').hidden = options.region !== 'custom';
     options.remote = byId('remote').checked;
+    options.excludeInternships = byId('exclude-internships').checked;
     try {
       const result = buildSearch(options);
       byId('google').href = result.url;
