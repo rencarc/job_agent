@@ -57,10 +57,8 @@ AI-utvecklare</textarea>
           <textarea id="locations" rows="3" placeholder="例如 Solna、Uppsala、EMEA"></textarea>
           <p class="note">填多个地点时，搜索匹配其中任意一个的网页。</p>
         </div>
-        <label for="sites">站点，每行一个域名或路径</label>
-        <textarea id="sites" rows="3" placeholder="留空搜索全网">linkedin.com/jobs
-teamtailor.com
-arbetsformedlingen.se/platsbanken</textarea>
+        <label for="sites">指定站点（可选），每行一个域名或路径</label>
+        <textarea id="sites" rows="3" placeholder="留空搜索全网，例如 linkedin.com/jobs"></textarea>
         <label for="window">Google 近期筛选</label>
         <select id="window"><option value="d">过去 24 小时</option><option value="w">过去 7 天</option><option value="">不限</option></select>
         <label for="language">语言条件</label>
@@ -151,7 +149,7 @@ arbetsformedlingen.se/platsbanken</textarea>
     if (domains.some(site => !/^(?:[a-z0-9-]+\.)+[a-z0-9-]+(?:\/[a-z0-9_./-]*)?$/i.test(site))) {
       throw Error('站点请输入域名或路径，例如 linkedin.com/jobs。');
     }
-    const presets = { stockholm: '"Stockholm"', sweden: '(Sweden OR Sverige OR site:.se)' };
+    const presets = { stockholm: '"Stockholm"', sweden: '(Sweden OR Sverige)' };
     const location = region === 'custom'
       ? any(lines(locations).map(quote).filter(term => term !== '""'))
       : presets[region];
