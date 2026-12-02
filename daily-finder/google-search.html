@@ -57,7 +57,19 @@ arbetsformedlingen.se/platsbanken</textarea>
         </select>
         <p class="note">按招聘网页里的短语筛选。实际语言要求请核对岗位描述。</p>
         <label><input id="remote" type="checkbox">搜索远程关键词</label>
-        <label><input id="junior" type="checkbox">排除 senior 字样</label>
+        <label for="junior">Junior 资历</label>
+        <select id="junior">
+          <option value="">不限</option>
+          <option value="include">包含 junior</option>
+          <option value="exclude">排除 junior</option>
+        </select>
+        <label for="senior">Senior 资历</label>
+        <select id="senior">
+          <option value="">不限</option>
+          <option value="include">包含 senior</option>
+          <option value="exclude">排除 senior</option>
+        </select>
+        <p class="note">资历条件按网页关键词匹配，正文中的字样也会影响结果。</p>
         <a class="action" id="google" target="_blank" rel="noopener noreferrer">打开 Google</a>
         <pre id="query" aria-live="polite"></pre>
         <p class="note">Google 的时间筛选用于找线索。请到招聘页面核对实际发布日期和开放状态。清空站点可搜索公司官网。</p>
@@ -75,7 +87,13 @@ arbetsformedlingen.se/platsbanken</textarea>
     'avoid-swedish': '-"fluent Swedish" -"fluency in Swedish" -"flytande svenska" -"obehindrad svenska" -"obehindrat på svenska"',
   };
 
-  function buildSearch({ roles, region, locations, sites, window, language, remote, junior }) {
+  function seniorityTerm(keyword, mode) {
+    if (mode === 'include') return quote(keyword);
+    if (mode === 'exclude') return '-' + quote(keyword);
+    return '';
+  }
+
+  function buildSearch({ roles, region, locations, sites, window, language, remote, junior, senior }) {
     const titles = lines(roles).map(quote).filter(term => term !== '""');
     const domains = lines(sites).map(site => site.replace(/^https?:\/\//i, '').replace(/\/$/, ''));
     if (!titles.length) throw Error('请填写至少一个职位别名。');
@@ -89,7 +107,7 @@ arbetsformedlingen.se/platsbanken</textarea>
     if (!location) throw Error('请填写至少一个地点关键词。');
     const query = [any(titles), location, any(domains.map(site => 'site:' + site)),
       languageQueries[language], remote ? '(remote OR distans)' : '',
-      junior ? '-senior' : ''].filter(Boolean).join(' ');
+      seniorityTerm('junior', junior), seniorityTerm('senior', senior)].filter(Boolean).join(' ');
     const url = new URL('https://www.google.com/search');
     url.searchParams.set('q', query);
     if (window) url.searchParams.set('tbs', 'qdr:' + window);
@@ -98,10 +116,10 @@ arbetsformedlingen.se/platsbanken</textarea>
 
   const byId = id => document.getElementById(id);
   function updateSearch() {
-    const options = Object.fromEntries(['roles', 'region', 'locations', 'sites', 'window', 'language'].map(id => [id, byId(id).value]));
+    const fields = ['roles', 'region', 'locations', 'sites', 'window', 'language', 'junior', 'senior'];
+    const options = Object.fromEntries(fields.map(id => [id, byId(id).value]));
     byId('custom-location-fields').hidden = options.region !== 'custom';
     options.remote = byId('remote').checked;
-    options.junior = byId('junior').checked;
     try {
       const result = buildSearch(options);
       byId('google').href = result.url;
